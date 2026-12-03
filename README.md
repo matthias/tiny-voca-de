@@ -196,8 +196,24 @@ tiny-voca-speak --checkpoint weights/tiny-voca-de.pt --vocos weights/tiny-voca-d
 In Python, pass `vocos=load_vocos(path)` (from `tiny_voca.vocos`) to `speak_text`. Measured on the 30 held-out
 sentences with PyTorch on 4 CPU threads (`scripts/compare_de.py score`, Whisper small) while the GPU was training,
 so the speeds are a lower bound and not comparable with the ONNX numbers above. It is experimental: on good
-speakers some listeners hear the plain model as clearer, the small one has slightly more word errors, and there is
-no ONNX export of it yet. The post-filter adds the AI-generated mark itself (see below).
+speakers some listeners hear the plain model as clearer, and the small one has slightly more word errors. The
+post-filter adds the AI-generated mark itself (see below).
+
+For ONNX Runtime, `python -m tiny_voca.export_vocos --vocos weights/tiny-voca-de-vocos-big.pt --output
+tiny-voca-de-vocos-big.onnx` writes the post-filter as one graph, `audio` in and `audio_out` out (same length,
+marked), to run after the model's graph. The STFT and inverse STFT are convolutions in the graph, so it needs no
+STFT operator. `--fp16` stores the network's weights as float16 and computes in float32. Against the PyTorch
+post-filter on the sentences of `scripts/check_onnx_de.py` in both voices (`scripts/check_vocos_onnx.py`):
+
+| File | Size | Worst signal-to-difference | Lowest mark score |
+|---|---|---|---|
+| big | 58.6 MB | 74.6 dB | 11.5 |
+| big, `--fp16` | 31.6 MB | 41.8 dB | 11.6 |
+| small | 12.6 MB | 90.9 dB | 13.4 |
+| small, `--fp16` | 8.6 MB | 53.9 dB | 13.4 |
+
+The mark counts as found from a score of 6. The post-filter alone ran at 109-123x (big) and 178-308x (small) real
+time on 4 threads of an Apple M4 that was busy with other work, so these speeds are a lower bound.
 
 ### Android and sherpa-onnx
 
