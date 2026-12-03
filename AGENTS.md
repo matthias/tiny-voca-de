@@ -21,10 +21,11 @@ and two designed voices, `DE-F` and `DE-M`. Weights are not in git; they come fr
 | `src/tiny_voca/export.py` | ONNX export; writes `<output>.onnx` and `<output>.json` |
 | `src/tiny_voca/vocos.py` | Experimental Vocos post-filter (`--vocos`, release files `tiny-voca-de-vocos-*.pt`); adds the AI-generated mark in its own spectrum |
 | `src/tiny_voca/export_vocos.py` | ONNX export of the Vocos post-filter: audio in, marked audio out (STFT and inverse STFT as convolutions) |
+| `web/` | Browser demo: `frontend.js` (JavaScript port of the German front end and sentence splitting), `espeak.js` (eSpeak NG WebAssembly), `tts-worker.js`, `index.html`, `bench.html` (README speeds); `build.sh` fills `web/models` and `web/vendor` (not in git) |
 | `src/tiny_voca/model.py` | The network and the source-filter vocoder |
 | `tools/prepare_de.py` | Audio to feature files: own recordings (`--folder`), the synthetic set (`--synth`), Thorsten-Voice, HUI |
 | `voice-design/` | Designed voices with Qwen3-TTS: `probe.py` (describe), `generate.py` (record the set), `scripts.jsonl` (4,491 sentences), `references/` (the release voices' reference clips) |
-| `scripts/` | Measurements and checks: `compare_de.py` (README numbers), `check_onnx_de.py`, `check_watermark.py`, `slim_checkpoint.py`, `readme_charts.py`, `check_vocos_onnx.py`; `export_sherpa.py` + `check_sherpa.py` (Piper-format model for sherpa-onnx 1.x / SherpaTTS on Android) |
+| `scripts/` | Measurements and checks: `compare_de.py` (README numbers), `check_onnx_de.py`, `check_watermark.py`, `slim_checkpoint.py`, `readme_charts.py`, `check_vocos_onnx.py`, `check_web_frontend.py`; `export_sherpa.py` + `check_sherpa.py` (Piper-format model for sherpa-onnx 1.x / SherpaTTS on Android) |
 | `configs/de/train.json` | The one configuration of the release. Every German step uses it, or a copy with other `speakers` |
 | `docs/train-your-voice.md` | The step-by-step procedure for a new voice. Follow it for any "train/add/clone a voice" task |
 | `docs/data-de.md` | Data sources, licences and processing of the release |
@@ -59,6 +60,9 @@ The exact commands are in `docs/train-your-voice.md` (new voice) and the README 
   cannot be switched inside a running process. `TINY_VOCA_ESPEAK=wasm` (Node.js 20+, `npm install`) gives the
   phonemes the model was trained on; the default is the native library from `espeakng-loader`. Prepare, annotate
   and train with the same setting.
+- **`web/frontend.js` follows the Python front end line by line.** A change to `text.py`, `text_de.py` or the
+  sentence splitting in `infer.py` needs the same change there; `scripts/check_web_frontend.py` must stay at no
+  differences.
 - **Splits are by sentence across all voices.** Training refuses a validation sentence that also occurs in train
   (`check_leakage`). Prepare all voices of a run in one `prepare_de.py` call.
 - **Annotation directories are identities.** A changed front end, aligner setting or input needs a new

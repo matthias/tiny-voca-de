@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>tiny-voca-de speed in the browser</title>
+<style>body{font:14px/1.5 system-ui,sans-serif;margin:20px}pre{white-space:pre-wrap}</style></head>
+<body>
+<h1>tiny-voca-de: speed in the browser</h1>
+<p>Reads 5 sentences with DE-F and DE-M, without and with the Vocos post-filter, through the demo's worker, 3 times each
+  (medians). <code>?ep=webgpu|wasm</code> picks the backend (default: WebGPU if available), <code>vocos=big|small</code>,
+  <code>runs=N</code>, <code>auto</code> starts at once. Text to audio includes eSpeak NG. The summary is in the last line.</p>
+<button id="go">Start</button>
+<pre id="log"></pre>
+<script type="module">
+const SENTENCES = [
+  "Hallo! Das ist tiny voca auf Deutsch.",
+  "Das Wetter ist heute schön, und ich fühle mich sehr entspannt.",
+  "Hast du wirklich 42,50 Euro dafür bezahlt, am 3. März 2024?",
+  "Fischers Fritz fischt frische Fische; frische Fische fischt Fischers Fritz.",
+  "Nach einer langen und schwierigen Reise über die Berge erreichten die Reisenden endlich das kleine Dorf, " +
+  "wo man sie mit warmem Essen, einem Schlafplatz und vielen Fragen über den Weg hinter ihnen empfing.",
+];
+const params = new URLSearchParams(location.search);
+const runs = Number(params.get("runs") || 3);
+const log = (text) => { document.getElementById("log").textContent += text + "\n"; };
+const worker = new Worker(new URL("tts-worker.js", import.meta.url), {type: "module"});
+let waiting = null;
+worker.onmessage = ({data}) => {
+  if (data.type === "error") waiting?.reject(new Error(data.message));
+  else if (data.type === "ready" || data.type === "done") waiting?.resolve(data);
+};
+const call = (message) => new Promise((resolve, reject) => { waiting = {resolve, reject}; worker.postMessage(message); });
+const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
+
+document.getElementById("go").onclick = async () => {
+  const ready = await call({type: "load", ep: params.get("ep") || "auto", vocos: params.get("vocos") || "big"});
+  log("load " + JSON.stringify(ready.info));
+  const rows = {plain: [], vocos: []};
+  let id = 0;
+  for (let s = 0; s < SENTENCES.length; s++) {
+    for (const voice of [0, 1]) {
+      for (const useVocos of [false, true]) {
+        const stats = [];
+        for (let r = 0; r < runs; r++) stats.push((await call({type: "speak", id: ++id, text: SENTENCES[s], voice, vocos: useVocos})).stats);
+        const row = {sentence: s, voice, seconds: stats[0].seconds};
+        for (const key of ["totalMs", "phonemizeMs", "modelMs", "vocosMs", "firstChunkMs"]) row[key] = median(stats.map((x) => x[key]));
+        rows[useVocos ? "vocos" : "plain"].push(row);
+        log(JSON.stringify({...row, vocos: useVocos}));
+      }
+    }
+  }
+  // Real-time factors over all sentences and both voices; first audio for the long sentence (about 10 s).
+  const factor = (list, key) => +(sum(list, "seconds") / (sum(list, key) / 1000)).toFixed(1);
+  const first = (list) => Math.round(median(list.filter((row) => row.sentence === 4).map((row) => row.firstChunkMs)));
+  const summary = {provider: ready.info.provider, vocos: ready.info.vocos, loadMs: Math.round(ready.info.ms),
+    plain: factor(rows.plain, "totalMs"), withVocos: factor(rows.vocos, "totalMs"),
+    modelAlone: factor(rows.plain, "modelMs"), vocosAlone: factor(rows.vocos, "vocosMs"),
+    firstAudioMs: first(rows.plain), firstAudioVocosMs: first(rows.vocos), userAgent: navigator.userAgent};
+  log("summary " + JSON.stringify(summary));
+  document.title = "done";
+};
+if (params.has("auto")) document.getElementById("go").click();
+</script>
+</body>
+</html>
