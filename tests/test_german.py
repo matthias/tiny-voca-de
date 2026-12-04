@@ -28,9 +28,14 @@ class GermanTextTests(unittest.TestCase):
             "Am 3. Mai um 18:30 Uhr.": "Am dritten Mai um achtzehn Uhr dreißig.",
             "Das kostet ca. 20 €.": "Das kostet circa 20 Euro.",
             "z. B. Nr. 5": "zum Beispiel Nummer 5",
+            "Du hast 42,50 € bezahlt, ich 1,05 Euro und sie € 0,99.": "Du hast 42 Euro 50 bezahlt, ich ein Euro 5 und sie 99 Cent.",
+            "Es kostet 12,– € oder € 42.50 oder 3,5 km.": "Es kostet 12 Euro oder 42 Euro 50 oder 3,5 Kilometer.",
+            "42,50 €, 42,50 Euro, 3,99€, 0,50 €, 42 €, € 42,50, EUR 12,90, €42,50":
+                "42 Euro 50, 42 Euro 50, 3 Euro 99, 50 Cent, 42 Euro, 42 Euro 50, 12 Euro 90, 42 Euro 50",
         }
-        out = german("import json; from tiny_voca.text_de import normalize_de; "
-                     f"print(json.dumps([normalize_de(t) for t in {list(cases)!r}]))")
+        # Through normalize_text first, as tiny_voca.text.phonemize does.
+        out = german("import json; from tiny_voca.text import normalize_text; from tiny_voca.text_de import normalize_de; "
+                     f"print(json.dumps([normalize_de(normalize_text(t)) for t in {list(cases)!r}]))")
         self.assertEqual(out, list(cases.values()))
 
     def test_sentences_do_not_break_after_ordinals_or_abbreviations(self):
