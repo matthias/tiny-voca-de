@@ -1,4 +1,4 @@
-"""The German front end: text normalisation, sentence splitting and the two eSpeak NG back ends.
+"""The German front end: text normalisation, sentence splitting and the three phoneme back ends.
 
 The German symbol table is chosen at import time, so these checks run in a child process with
 TINY_VOCA_FRONTEND=de.
@@ -48,6 +48,23 @@ class GermanTextTests(unittest.TestCase):
         self.assertEqual(out, list(cases.values()))
 
 
+def g2p_files():
+    """Environment for the g2p back end if its files are here without a download, else {}."""
+    if not importlib.util.find_spec("onnxruntime"):
+        return {}
+    folder = os.environ.get("TINY_VOCA_G2P_DIR")
+    if folder:
+        return {"TINY_VOCA_G2P_DIR": folder}
+    if importlib.util.find_spec("huggingface_hub"):
+        from huggingface_hub import try_to_load_from_cache
+        sys.path.insert(0, str(ROOT / "src"))
+        from tiny_voca.g2p_de import FILES, REPOSITORY, REVISION
+        paths = [try_to_load_from_cache(REPOSITORY, name, revision=REVISION) for name in FILES]
+        if all(isinstance(path, str) for path in paths):
+            return {"TINY_VOCA_G2P_DIR": str(Path(paths[0]).parent)}
+    return {}
+
+
 PIECES = ["ich schreibe einen kürzeren Titel", "durch den Wald", "Alles klar ich mache die Schrift etwas größer"]
 EXPECTED = ["_ɪ_ç ʃ_r_ˈaɪ_b_ə _ˌaɪ_n_ə_n k_ˈy_ɾ_ts_ə_r_ə_n t_ˈiː_t_ə_l", "d_ʊɐ_ç d_eː_n v_ˈa_l_t",
             "_ˈa_l_ə_s k_l_ˈɑː_ɾ _ɪ_ç m_ˈa_x_ə d_iː ʃ_r_ˈɪ_f_t _ˈɛ_t_v_ɑː_s ɡ_ɾ_ˈøː_s_ɜ"]
@@ -62,6 +79,23 @@ class GermanPhonemeTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node") and (ROOT / "node_modules" / "espeak-ng").is_dir(), "needs node and npm install")
     def test_the_training_build(self):
         self.assertEqual(german(ASK, TINY_VOCA_ESPEAK="wasm"), EXPECTED)
+
+    @unittest.skipUnless(g2p_files(), "needs onnxruntime and apptor-g2p-de: TINY_VOCA_G2P_DIR or the Hugging Face cache")
+    def test_g2p_writes_the_training_builds_phonemes(self):
+        # Same phonemes and stress as the training build for these pieces; eSpeak's empty first unit is the only
+        # difference in the text, so the comparison is on parse_espeak's words.
+        code = ("import json; from tiny_voca.text import parse_espeak; from tiny_voca.text_de import espeak_ipa_many; "
+                f"print(json.dumps([parse_espeak(x) for x in espeak_ipa_many({PIECES!r})]))")
+        want = german("import json; from tiny_voca.text import parse_espeak; "
+                      f"print(json.dumps([parse_espeak(x) for x in {EXPECTED!r}]))")
+        self.assertEqual(german(code, TINY_VOCA_ESPEAK="g2p", **g2p_files()), want)
+
+    def test_g2p_spells_numbers_as_espeak_says_them(self):
+        cases = {"1": "eins", "21": "ein und+zwanzig", "2024": "zwei tausend vier und+zwanzig", "3,5": "drei Komma fünf",
+                 "1,25": "eins Komma zwei fünf", "1.5": "eins Punkt fünf", "007": "null null sieben", "101": "ein+hundert eins",
+                 "2500000": "zwei Millionen fünf+hundert tausend", "1000000": "eine Million", "A4 und 3er": "A vier und drei er"}
+        out = german(f"import json; from tiny_voca.g2p_de import spell_numbers; print(json.dumps([spell_numbers(t) for t in {list(cases)!r}]))")
+        self.assertEqual(out, list(cases.values()))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """German front end (``TINY_VOCA_FRONTEND=de``): text -> eSpeak NG IPA phonemes.
 
-Two ways to run eSpeak NG, chosen with ``TINY_VOCA_ESPEAK`` (``native`` or ``wasm``):
+Three ways to get the phonemes, chosen with ``TINY_VOCA_ESPEAK`` (``native``, ``wasm`` or ``g2p``):
 
 - ``native`` (the default when the ``espeakng-loader`` package is installed): the eSpeak NG 1.52.0 library
   in-process, about 0.05 ms per text piece. Once short ü (``ʏ``, which the training build writes as ``y``) is
@@ -11,6 +11,9 @@ Two ways to run eSpeak NG, chosen with ``TINY_VOCA_ESPEAK`` (``native`` or ``was
   these flags, about 20 ms per piece:
 
     --phonout out --sep=_ -q -b 1 --ipa -v de -f in.txt
+
+- ``g2p``: no eSpeak NG. apptor's letter-to-sound network (Apache-2.0), trained to write eSpeak NG's German, in
+  ONNX Runtime; see ``g2p_de``. It is never the default.
 
 ``normalize_de``
 is deliberately small and table-driven so it can be ported line by line to
@@ -30,6 +33,8 @@ from pathlib import Path
 import re
 import subprocess
 import threading
+
+from . import g2p_de
 
 HERE = Path(__file__).resolve().parent
 NODE_SCRIPT = Path(os.environ.get("TINY_VOCA_DE_PHONEMIZER", HERE.parent.parent / "tools" / "espeak-de.mjs"))
@@ -202,11 +207,12 @@ _CHARS_UTF8, _OUTPUT_SYNCHRONOUS, _PHONEMES_IPA = 1, 0x02, 0x02
 
 
 def backend():
-    """``"native"`` or ``"wasm"``: ``TINY_VOCA_ESPEAK`` if set, else native when espeakng-loader is installed."""
+    """``"native"``, ``"wasm"`` or ``"g2p"``: ``TINY_VOCA_ESPEAK`` if set, else native when espeakng-loader is
+    installed."""
     chosen = os.environ.get(BACKEND_VARIABLE)
     if chosen:
-        if chosen not in ("native", "wasm"):
-            raise ValueError(f"{BACKEND_VARIABLE} must be native or wasm, not {chosen!r}")
+        if chosen not in ("native", "wasm", "g2p"):
+            raise ValueError(f"{BACKEND_VARIABLE} must be native, wasm or g2p, not {chosen!r}")
         return chosen
     return "native" if importlib.util.find_spec("espeakng_loader") else "wasm"
 
@@ -250,6 +256,8 @@ def espeak_ipa(piece):
     """IPA with ``_`` between phonemes and spaces between words, for one text piece."""
     if backend() == "native":
         return _native_ipa(piece)
+    if backend() == "g2p":
+        return g2p_de.ipa(piece)
     piece = piece.rstrip("\n") + "\n"
     ipa = _worker().ask({"text": piece})["ipa"]
     if _lost([piece], [ipa]):
@@ -264,6 +272,8 @@ def espeak_ipa_many(pieces):
         return []
     if backend() == "native":
         return [_native_ipa(piece) for piece in pieces]
+    if backend() == "g2p":
+        return g2p_de.ipa_many(pieces)
     ipas = _worker().ask({"pieces": pieces})["ipas"]
     if _lost(pieces, ipas):
         ipas = _worker(fresh=True).ask({"pieces": pieces})["ipas"]
@@ -274,5 +284,7 @@ def espeak_version():
     if backend() == "native":
         with _native_lock:
             return "eSpeak NG " + _native().espeak_Info(None).decode() + " (native)"
+    if backend() == "g2p":
+        return g2p_de.NAME
     result = subprocess.run(["node", str(NODE_SCRIPT), "--version"], capture_output=True, text=True, timeout=30)
     return result.stdout.strip().splitlines()[0] if result.stdout.strip() else ESPEAK_BUILD
