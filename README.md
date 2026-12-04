@@ -236,6 +236,26 @@ phrases; the rest are small stress and dictionary differences of the newer libra
 the word errors are 5.1 % (`DE-F`) and 6.0 % (`DE-M`), but text to audio drops to about 55x, because each
 phrase takes about 20 ms.
 
+Without eSpeak NG: `TINY_VOCA_ESPEAK=g2p` (`pip install -e '.[g2p]'`) takes the phonemes from apptor's
+letter-to-sound network `apptor-g2p-de.onnx` (12 MB, Apache-2.0, downloaded once from
+[apptor/apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at) at a fixed revision, or read from
+the folder in `TINY_VOCA_G2P_DIR`). It was trained to write eSpeak NG's German, so the model reads it with no
+retraining. Digits are spelled out first, the way eSpeak NG says them. Against the WebAssembly build, on the 4,491
+texts of `voice-design/scripts.jsonl` (`scripts/check_g2p_de.py`):
+
+| Phonemes | Same phones | Same tokens and stress | Phone error rate | Words to phonemes |
+|---|---|---|---|---|
+| g2p, numbers spelled out (`text`) | 97.6 % | 72.0 % | 0.06 % | 4.2 ms per text |
+| g2p, as written (`written`: digits, abbreviations) | 97.1 % | 70.7 % | 0.07 % | 5.2 ms per text |
+| eSpeak NG native, for scale | 99.6 % | 97.0 % | 0.01 % | 0.2 ms per text |
+
+Most of the differences are stress on short function words (du, wenn, das, ich), which eSpeak NG stresses or not
+depending on the sentence and a word-by-word network cannot. On the 30 test sentences (`scripts/compare_de.py`,
+Whisper small, one run per back end on a busy machine) the word errors were 4.3 % / 6.0 % (`DE-F` / `DE-M`) with
+the WebAssembly build and 5.1 % / 5.7 % with g2p, one or two words either way. Text to audio was 48x and 47x with
+the WebAssembly build and 172x and 174x with g2p, which keeps every word it has read in memory. `tiny-voca-de.pt`
+loads unchanged: the back end is not part of the front-end fingerprint, as with `native` and `wasm`.
+
 Licence note: eSpeak NG is GPL-3.0. By default its library is loaded into the Python process from
 `espeakng-loader`, a dependency of this package. If eSpeak NG has to stay a separate program for you, use
 `TINY_VOCA_ESPEAK=wasm`. Then it runs in Node.js, and only text goes in and phonemes come out.
@@ -289,7 +309,8 @@ run it again; it continues where it left off and exits with code 10 when all cli
 TINY_VOCA_FRONTEND=espeak PYTHONPATH=src:tests python -m unittest discover -s tests
 ```
 
-`tests/test_german.py` covers the German text rules and both eSpeak NG back ends. The other tests come from
+`tests/test_german.py` covers the German text rules and the three phoneme back ends (the g2p one only when its
+files are in `TINY_VOCA_G2P_DIR` or the Hugging Face cache; the tests download nothing). The other tests come from
 tiny-voca and cover the model, training and export.
 
 ## Marked as AI-generated
@@ -353,6 +374,9 @@ that I changed says so in its first line. The original README of tiny-voca is in
 - [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m (Apache-2.0): architecture, training code and recipe.
 - Thorsten-Voice by Thorsten Müller and HUI-Audio-Corpus-German (both CC0): recorded speech for stage 1.
 - Qwen3-TTS 1.7B VoiceDesign and Base (Apache-2.0): voice design and the conversational recordings.
+- apptor-g2p-de from [apptor-tiny-tts-at](https://huggingface.co/apptor/apptor-tiny-tts-at) by apptor
+  (Apache-2.0): phonemes without eSpeak NG (`TINY_VOCA_ESPEAK=g2p`), downloaded at run time, not part of this
+  repository.
 - eSpeak NG (GPL-3.0): phonemes. It is loaded at run time from `espeakng-loader` or run through Node.js and is
   not part of this repository or the weights (see the licence note under [Phonemes](#phonemes)).
 - wav2vec2 `facebook/wav2vec2-lv-60-espeak-cv-ft` (Apache-2.0): alignment of the training audio.

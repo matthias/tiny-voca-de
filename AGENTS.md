@@ -14,7 +14,7 @@ and two designed voices, `DE-F` and `DE-M`. Weights are not in git; they come fr
 
 | Path | What |
 |---|---|
-| `src/tiny_voca/` | The package. Upstream modules plus `text_de.py` (German text and eSpeak NG), `watermark.py` and `check.py` (the AI-generated mark) |
+| `src/tiny_voca/` | The package. Upstream modules plus `text_de.py` (German text and eSpeak NG), `g2p_de.py` (German phonemes without eSpeak NG), `watermark.py` and `check.py` (the AI-generated mark) |
 | `src/tiny_voca/train.py` | Training, resume (`--resume`) and branching/fine-tuning (`--init-from`, `--voice-init`) |
 | `src/tiny_voca/annotate.py` | Phonemes and durations for prepared features (wav2vec2 forced alignment) |
 | `src/tiny_voca/infer.py` | `tiny-voca-speak` and `speak_text`: text of any length to audio |
@@ -23,7 +23,7 @@ and two designed voices, `DE-F` and `DE-M`. Weights are not in git; they come fr
 | `src/tiny_voca/model.py` | The network and the source-filter vocoder |
 | `tools/prepare_de.py` | Audio to feature files: own recordings (`--folder`), the synthetic set (`--synth`), Thorsten-Voice, HUI |
 | `voice-design/` | Designed voices with Qwen3-TTS: `probe.py` (describe), `generate.py` (record the set), `scripts.jsonl` (4,491 sentences), `references/` (the release voices' reference clips) |
-| `scripts/` | Measurements and checks: `compare_de.py` (README numbers), `check_onnx_de.py`, `check_watermark.py`, `slim_checkpoint.py`, `readme_charts.py`; `export_sherpa.py` + `check_sherpa.py` (Piper-format model for sherpa-onnx 1.x / SherpaTTS on Android) |
+| `scripts/` | Measurements and checks: `compare_de.py` (README numbers), `check_g2p_de.py` (g2p back end against the training build), `check_onnx_de.py`, `check_watermark.py`, `slim_checkpoint.py`, `readme_charts.py`; `export_sherpa.py` + `check_sherpa.py` (Piper-format model for sherpa-onnx 1.x / SherpaTTS on Android) |
 | `configs/de/train.json` | The one configuration of the release. Every German step uses it, or a copy with other `speakers` |
 | `docs/train-your-voice.md` | The step-by-step procedure for a new voice. Follow it for any "train/add/clone a voice" task |
 | `docs/data-de.md` | Data sources, licences and processing of the release |
@@ -57,7 +57,9 @@ The exact commands are in `docs/train-your-voice.md` (new voice) and the README 
 - **The front end is chosen at import time.** `TINY_VOCA_FRONTEND` defaults to `de` here; the German symbol table
   cannot be switched inside a running process. `TINY_VOCA_ESPEAK=wasm` (Node.js 20+, `npm install`) gives the
   phonemes the model was trained on; the default is the native library from `espeakng-loader`. Prepare, annotate
-  and train with the same setting.
+  and train with the same setting. `TINY_VOCA_ESPEAK=g2p` (`src/tiny_voca/g2p_de.py`) reads text without eSpeak NG
+  through apptor's letter-to-sound network at a pinned Hugging Face revision; it is for reading only, never the
+  default, and its digits are spelled out the way eSpeak NG says them (`spell_numbers`).
 - **Splits are by sentence across all voices.** Training refuses a validation sentence that also occurs in train
   (`check_leakage`). Prepare all voices of a run in one `prepare_de.py` call.
 - **Annotation directories are identities.** A changed front end, aligner setting or input needs a new
@@ -97,6 +99,7 @@ espeak-ng or espeakng-loader. Every new code path gets a test there; keep them s
 - Documentation and code comments are in English; the model speaks German.
 - Dependabot (`.github/dependabot.yml`) opens monthly grouped updates for GitHub Actions and Python. It leaves out
   `espeak-ng` (npm) and `espeakng-loader` on purpose: a new eSpeak NG build changes the phonemes the model reads.
+  For the same reason `g2p_de.REVISION` pins apptor-g2p-de; move it only with `scripts/check_g2p_de.py` run again.
   Patch and minor updates merge on their own once the `test` check passes
   (`.github/workflows/dependabot-automerge.yml`); major updates wait for review. Pushes to `main` by the owner
   bypass the required check.
