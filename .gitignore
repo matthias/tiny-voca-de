@@ -17,3 +17,5 @@ node_modules/
 !voice-design/references/*.wav
 voice-design/probe-out/
 eval-audio/
+web/models/
+web/vendor/

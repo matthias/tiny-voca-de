@@ -240,6 +240,42 @@ contains eSpeak NG and cannot read text with this model by itself.
 To build the two files yourself: `TINY_VOCA_FRONTEND=de PYTHONPATH=src python scripts/export_sherpa.py
 weights/tiny-voca-de.onnx sherpa/`.
 
+### In the browser
+
+`web/` runs the model in a web page, with nothing computed on a server: eSpeak NG's WebAssembly build (npm
+`espeak-ng` 1.0.2, the build the model was trained on) for the phonemes, the text front end ported to JavaScript
+(`web/frontend.js`: `tiny_voca.text`, `text_de` and the sentence splitting of `infer`), and the model and the Vocos
+post-filter in [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/) with WebGPU, or WebAssembly where
+there is no WebGPU. A worker reads sentence by sentence, as `speak_text` does, so the first sentence plays while
+the rest is being made.
+
+```bash
+pip install -e '.[onnx]' && npm install
+gh release download v0.1.1 --dir weights --pattern 'tiny-voca-de.pt'
+gh release download v0.1.2 --dir weights --pattern 'tiny-voca-de-vocos-big.pt'
+web/build.sh                     # exports to web/models, copies eSpeak NG and ONNX Runtime Web to web/vendor
+python -m http.server            # then open http://localhost:8000/web/
+```
+
+On the 12 cases and the first 1,000 texts of `voice-design/scripts.jsonl`, the JavaScript front end gives the same
+token ids and sentence splits as `tiny_voca.text.phonemize` with `TINY_VOCA_ESPEAK=wasm` for all 1,012
+(`scripts/check_web_frontend.py`; `tests/test_web.py` checks the 12 cases). The page downloads about 85 MB with
+WebAssembly and 100 MB with WebGPU (eSpeak NG 18.5 MB, model 19.6 MB, Vocos-big with float16 weights 31.6 MB,
+ONNX Runtime 14.8 or 28.7 MB).
+
+Speed in Chrome 156 on an Apple M4 (`web/bench.html`: 5 sentences in both voices, median of 3 runs, text to audio
+including eSpeak NG; the range is two runs of the page):
+
+| | Plain | With Vocos-big | Model alone | Vocos-big alone | First audio, 10 s sentence |
+|---|---|---|---|---|---|
+| WebGPU | 71-73x | 49-51x | 97-98x | 151-167x | 76-93 ms / 111-138 ms with Vocos |
+| WebAssembly, 1 thread | 27-34x | 10x | 30-39x | 15x | 303-520 ms / 958-1056 ms with Vocos |
+
+WebAssembly runs on one thread: ONNX Runtime's thread pool did not finish starting inside the worker.
+
+Licence note: hosting this page distributes eSpeak NG's WebAssembly build, which is GPL-3.0. The rest of `web/` is
+Apache-2.0 like this repository.
+
 ### Phonemes
 
 The model reads eSpeak NG phonemes. By default they come from the eSpeak NG library in the
