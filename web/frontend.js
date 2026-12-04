@@ -72,8 +72,8 @@ const NUMERIC_DATE = re("\\b(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2,4})?\\b", "g");
 const TIME = re("\\b(\\d{1,2}):(\\d{2})(\\s?Uhr)?\\b", "g");
 const UNIT = re(`(\\d)\\s?(${Object.keys(UNITS).sort((a, b) => b.length - a.length).map(escape).join("|")})(?!${NOT_WORD_DE})`, "g");
 const DIGIT_GROUP = re("\\b(\\d{1,3}(?:\\.\\d{3})+)\\b", "g");
-const EURO_AFTER = re("\\b(\\d+)[,.](\\d\\d|–|-)\\s?(?:€|EUR\\b|Euro\\b)", "g");
-const EURO_BEFORE = re("(?:€|\\bEUR\\b)\\s?(\\d+)(?:[,.](\\d\\d|–|-))?(?!\\d|[,.]\\d)", "g");
+const EURO_AFTER = re("\\b(\\d+)[,.](\\d\\d|[-–—])\\s?(?:€|EUR\\b|Euro\\b)", "g");
+const EURO_BEFORE = re("(?:€|\\bEUR\\b)\\s?(\\d+)(?:[,.](\\d\\d|[-–—]))?(?!\\d|[,.]\\d)", "g");
 
 function euro(_, e, c) {
   const euros = Number(e), cents = c && /^\d+$/.test(c) ? Number(c) : 0;
