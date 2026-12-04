@@ -114,8 +114,9 @@ _TIME = re.compile(r"\b(\d{1,2}):(\d{2})(\s?Uhr)?\b")
 _UNIT = re.compile(r"(\d)\s?(" + "|".join(sorted(map(re.escape, UNITS), key=len, reverse=True)) + r")(?![\wÄÖÜäöüß])")
 _DIGIT_GROUP = re.compile(r"\b(\d{1,3}(?:\.\d{3})+)\b")
 # Euro amounts are read as one says them: "42,50 €" -> "42 Euro 50", "€ 0,99" -> "99 Cent", "42,00 €" -> "42 Euro".
-_EURO_AFTER = re.compile(r"\b(\d+)[,.](\d\d|–|-)\s?(?:€|EUR\b|Euro\b)")
-_EURO_BEFORE = re.compile(r"(?:€|\bEUR\b)\s?(\d+)(?:[,.](\d\d|–|-))?(?!\d|[,.]\d)")
+# "12,– €" arrives as "12,— €": normalize_text has turned the en dash into an em dash.
+_EURO_AFTER = re.compile(r"\b(\d+)[,.](\d\d|[-–—])\s?(?:€|EUR\b|Euro\b)")
+_EURO_BEFORE = re.compile(r"(?:€|\bEUR\b)\s?(\d+)(?:[,.](\d\d|[-–—]))?(?!\d|[,.]\d)")
 
 
 def normalize_de(text):

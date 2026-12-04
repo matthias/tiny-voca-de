@@ -33,8 +33,9 @@ class GermanTextTests(unittest.TestCase):
             "42,50 €, 42,50 Euro, 3,99€, 0,50 €, 42 €, € 42,50, EUR 12,90, €42,50":
                 "42 Euro 50, 42 Euro 50, 3 Euro 99, 50 Cent, 42 Euro, 42 Euro 50, 12 Euro 90, 42 Euro 50",
         }
-        out = german("import json; from tiny_voca.text_de import normalize_de; "
-                     f"print(json.dumps([normalize_de(t) for t in {list(cases)!r}]))")
+        # Through normalize_text first, as tiny_voca.text.phonemize does.
+        out = german("import json; from tiny_voca.text import normalize_text; from tiny_voca.text_de import normalize_de; "
+                     f"print(json.dumps([normalize_de(normalize_text(t)) for t in {list(cases)!r}]))")
         self.assertEqual(out, list(cases.values()))
 
     def test_sentences_do_not_break_after_ordinals_or_abbreviations(self):
