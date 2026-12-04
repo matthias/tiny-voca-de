@@ -257,9 +257,9 @@ web/build.sh                     # exports to web/models, copies eSpeak NG and O
 python -m http.server            # then open http://localhost:8000/web/
 ```
 
-On the 10 cases and the first 1,000 texts of `voice-design/scripts.jsonl`, the JavaScript front end gives the same
-token ids and sentence splits as `tiny_voca.text.phonemize` with `TINY_VOCA_ESPEAK=wasm` for all 1,010
-(`scripts/check_web_frontend.py`; `tests/test_web.py` checks the 10 cases). The page downloads about 85 MB with
+On the 12 cases and the first 1,000 texts of `voice-design/scripts.jsonl`, the JavaScript front end gives the same
+token ids and sentence splits as `tiny_voca.text.phonemize` with `TINY_VOCA_ESPEAK=wasm` for all 1,012
+(`scripts/check_web_frontend.py`; `tests/test_web.py` checks the 12 cases). The page downloads about 85 MB with
 WebAssembly and 100 MB with WebGPU (eSpeak NG 18.5 MB, model 19.6 MB, Vocos-big with float16 weights 31.6 MB,
 ONNX Runtime 14.8 or 28.7 MB).
 

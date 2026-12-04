@@ -27,6 +27,8 @@ CASES = [
     "Die Temperatur liegt bei 21°C und 1.013 hPa, sagt Prof. Weber.",
     "Er sagte: »Ich komme um 9:05.« Dann ging er. Bis 1.000.000 €!",
     "Durch den Wald.",
+    "Preise: 42,50 €, 42,50 Euro, 3,99€, 0,50 €, 42 €, € 42,50, EUR 12,90 und €42,50.",
+    "Du hast 42,50 € bezahlt, ich 1,05 Euro und sie € 0,99; 12,– € oder 1.250,00 EUR, in Wien € 42.50.",
     ":-)",
 ]
 # The eSpeak NG WebAssembly build fails after about 370 runs in one Node.js process, so each process gets fewer texts.

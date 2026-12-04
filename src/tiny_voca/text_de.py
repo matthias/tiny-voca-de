@@ -113,6 +113,9 @@ _NUMERIC_DATE = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})?\b")
 _TIME = re.compile(r"\b(\d{1,2}):(\d{2})(\s?Uhr)?\b")
 _UNIT = re.compile(r"(\d)\s?(" + "|".join(sorted(map(re.escape, UNITS), key=len, reverse=True)) + r")(?![\wÄÖÜäöüß])")
 _DIGIT_GROUP = re.compile(r"\b(\d{1,3}(?:\.\d{3})+)\b")
+# Euro amounts are read as one says them: "42,50 €" -> "42 Euro 50", "€ 0,99" -> "99 Cent", "42,00 €" -> "42 Euro".
+_EURO_AFTER = re.compile(r"\b(\d+)[,.](\d\d|–|-)\s?(?:€|EUR\b|Euro\b)")
+_EURO_BEFORE = re.compile(r"(?:€|\bEUR\b)\s?(\d+)(?:[,.](\d\d|–|-))?(?!\d|[,.]\d)")
 
 
 def normalize_de(text):
@@ -135,10 +138,19 @@ def normalize_de(text):
         return f"{cardinal(hours)} Uhr" + (f" {cardinal(minutes)}" if minutes else "")
     text = _TIME.sub(clock, text)
     text = _DIGIT_GROUP.sub(lambda m: m[1].replace(".", ""), text)
+    text = _EURO_AFTER.sub(_euro, text)
+    text = _EURO_BEFORE.sub(_euro, text)
     text = _UNIT.sub(lambda m: m[1] + " " + UNITS[m[2]], text)
     for symbol, word in SYMBOLS.items():
         text = text.replace(symbol, word)
     return re.sub(r"\s+", " ", text).strip()
+
+
+def _euro(m):
+    euros, cents = int(m[1]), int(m[2]) if m[2] and m[2].isdigit() else 0
+    if euros == 0 and cents:
+        return ("ein" if cents == 1 else str(cents)) + " Cent"
+    return ("ein" if euros == 1 else str(euros)) + " Euro" + (f" {cents}" if cents else "")
 
 
 def _month(name):

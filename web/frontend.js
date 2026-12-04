@@ -72,6 +72,14 @@ const NUMERIC_DATE = re("\\b(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2,4})?\\b", "g");
 const TIME = re("\\b(\\d{1,2}):(\\d{2})(\\s?Uhr)?\\b", "g");
 const UNIT = re(`(\\d)\\s?(${Object.keys(UNITS).sort((a, b) => b.length - a.length).map(escape).join("|")})(?!${NOT_WORD_DE})`, "g");
 const DIGIT_GROUP = re("\\b(\\d{1,3}(?:\\.\\d{3})+)\\b", "g");
+const EURO_AFTER = re("\\b(\\d+)[,.](\\d\\d|–|-)\\s?(?:€|EUR\\b|Euro\\b)", "g");
+const EURO_BEFORE = re("(?:€|\\bEUR\\b)\\s?(\\d+)(?:[,.](\\d\\d|–|-))?(?!\\d|[,.]\\d)", "g");
+
+function euro(_, e, c) {
+  const euros = Number(e), cents = c && /^\d+$/.test(c) ? Number(c) : 0;
+  if (euros === 0 && cents) return (cents === 1 ? "ein" : String(cents)) + " Cent";
+  return (euros === 1 ? "ein" : String(euros)) + " Euro" + (cents ? ` ${cents}` : "");
+}
 
 const month = (name) => MONTH_NAMES.find((full) => full.startsWith(name)) ?? name;
 
@@ -89,6 +97,8 @@ export function normalizeDe(text) {
     return `${cardinal(hours)} Uhr` + (minutes ? ` ${cardinal(minutes)}` : "");
   });
   text = text.replace(DIGIT_GROUP, (_, group) => group.replaceAll(".", ""));
+  text = text.replace(EURO_AFTER, euro);
+  text = text.replace(EURO_BEFORE, euro);
   text = text.replace(UNIT, (_, digit, unit) => digit + " " + UNITS[unit]);
   for (const [symbol, word] of SYMBOLS) text = text.replaceAll(symbol, word);
   return text.replace(/\s+/gu, " ").trim();
