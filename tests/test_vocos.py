@@ -1,4 +1,4 @@
-"""The Vocos post-filter: release file round trip, output length, and the AI-generated mark in its output."""
+"""The Vocos post-filter: release file round trip, output length, the AI-generated mark in its output, ONNX export."""
 
 import tempfile
 from pathlib import Path
@@ -8,6 +8,7 @@ import numpy as np
 import torch
 
 from tiny_voca import watermark
+from tiny_voca.export_vocos import Exportable, export, store_fp16
 from tiny_voca.vocos import Vocos, load_vocos, save_vocos
 
 
@@ -67,6 +68,31 @@ class VocosTests(unittest.TestCase):
         n = min(len(marked), len(plain))
         level = 10 * np.log10(np.mean((marked[:n] - plain[:n]) ** 2) / np.mean(plain[:n] ** 2))
         self.assertLess(level, -12)
+
+    def test_exportable_matches_the_post_filter(self):
+        for seconds in (1.0, 1.01):                  # a whole number of hops, and not
+            x = speechlike(seconds)
+            with torch.inference_mode():
+                reference, exported = self.model(x), Exportable(self.model).eval()(x)
+            self.assertEqual(exported.shape, x.shape)
+            torch.testing.assert_close(exported, reference, atol=1e-4 * reference.abs().max().item(), rtol=0)
+
+    def test_onnx_export_runs_and_carries_the_mark(self):
+        import onnxruntime as ort
+        x = speechlike()
+        with torch.inference_mode():
+            reference = self.model(x)[0].numpy()
+        with tempfile.TemporaryDirectory() as folder:
+            for fp16 in (False, True):
+                path = export(self.model, Path(folder) / f"vocos-{fp16}.onnx")
+                if fp16:
+                    store_fp16(self.model, path)
+                session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+                out = session.run(None, {"audio": x.numpy()})[0][0]
+                self.assertEqual(out.shape, reference.shape)
+                snr = 10 * np.log10(np.sum(reference ** 2) / np.sum((out - reference) ** 2))
+                self.assertGreater(snr, 30 if fp16 else 60)
+                self.assertTrue(watermark.detect(out)[0])
 
 
 if __name__ == "__main__":
