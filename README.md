@@ -247,8 +247,7 @@ weights/tiny-voca-de.onnx sherpa/`.
 (`web/frontend.js`: `tiny_voca.text`, `text_de` and the sentence splitting of `infer`), and the model and the Vocos
 post-filter in [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/) with WebGPU, or WebAssembly where
 there is no WebGPU. A worker reads sentence by sentence, as `speak_text` does, so the first sentence plays while
-the rest is being made. eSpeak NG runs in a thread of its own (`web/espeak-worker.js`) that is replaced every 150 calls: the
-WebAssembly build stops answering after about 300 runs in one thread, even with a fresh instance per run.
+the rest is being made.
 
 ```bash
 pip install -e '.[onnx]' && npm install

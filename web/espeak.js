@@ -1,18 +1,17 @@
 // eSpeak NG (npm espeak-ng 1.0.2, the WebAssembly build tiny-voca-de was trained on) in the browser or in Node.
 // Same flags and the same batching as tools/espeak-de.mjs: pieces separated by a blank line in one
 // run, one run per piece if the line count does not match. Every run instantiates the compiled module afresh
-// (the build misbehaves after a few hundred runs in one instance); even so it stops answering after about 300 runs
-// in one thread, so the browser demo runs it in espeak-worker.js and replaces that worker.
+// (the build misbehaves after a few hundred runs in one instance).
 
 const FLAGS = ["--phonout", "out", "--sep=_", "-q", "-b", "1", "--ipa", "-v", "de", "-f", "in.txt"];
 const clean = (ipa) => ipa.trim().replaceAll("??", "ʊɐ");     // the build has no IPA for German UR ('durch')
 
 export class Espeak {
-  /** factory: the default export of espeak-ng.js; wasm: its bytes (ArrayBuffer / Uint8Array) or WebAssembly.Module. */
+  /** factory: the default export of espeak-ng.js; wasm: its bytes (ArrayBuffer / Uint8Array). */
   static async create(factory, wasm) {
     const e = new Espeak();
     e.factory = factory;
-    e.compiled = wasm instanceof WebAssembly.Module ? wasm : await WebAssembly.compile(wasm);
+    e.compiled = await WebAssembly.compile(wasm);
     e.runs = 0;
     return e;
   }

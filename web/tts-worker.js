@@ -1,4 +1,4 @@
-// Module worker: eSpeak NG (espeak.js, in espeak-worker.js), the text front end (frontend.js), tiny-voca-de and the Vocos post-filter in
+// Module worker: eSpeak NG (espeak.js), the text front end (frontend.js), tiny-voca-de and the Vocos post-filter in
 // ONNX Runtime Web, and the reading loop of tiny_voca.infer.speak_text, sentence by sentence, so that the page can
 // play the first sentence while the rest is being made.
 //
@@ -9,44 +9,14 @@
 // stats: seconds of audio and milliseconds spent on phonemes, model and post-filter; done adds firstChunkMs, totalMs.
 
 import { Inventory, NothingToPronounce, sentences, finished, shorter } from "./frontend.js";
+import { Espeak } from "./espeak.js";
 
 const BASE = new URL("./", import.meta.url);
 const PEAK = 0.99;                    // tiny_voca.infer.PEAK, applied per sentence here
-const RUNS = 150;                     // eSpeak NG calls per espeak-worker.js thread (the build fails after about 300)
 
 let ort, espeak, inventory, meta, tts, vocos;
 const cancelled = new Set();
 const status = (text) => postMessage({type: "status", text});
-
-/** espeak.js's many() in espeak-worker.js, on a new thread every RUNS calls. */
-class EspeakThread {
-  constructor(factory, wasm) { this.factory = factory; this.wasm = wasm; this.calls = 0; this.id = 0; }
-
-  async start() {
-    this.worker?.terminate();
-    this.worker = new Worker(new URL("espeak-worker.js", import.meta.url), {type: "module"});
-    this.calls = 0;
-    await this.ask({type: "init", factory: this.factory, wasm: this.wasm}, (data) => data.type === "ready");
-  }
-
-  ask(message, isAnswer) {
-    return new Promise((resolve, reject) => {
-      this.worker.onmessage = ({data}) => {
-        if (!isAnswer(data)) return;
-        if (data.error) reject(new Error(data.error)); else resolve(data);
-      };
-      this.worker.onerror = (e) => reject(new Error(e.message || "eSpeak NG worker failed"));
-      this.worker.postMessage(message);
-    });
-  }
-
-  async many(pieces) {
-    if (!this.worker || this.calls >= RUNS) await this.start();
-    this.calls += 1 + pieces.length;    // a batch can fall back to one run per piece
-    const id = ++this.id;
-    return (await this.ask({id, pieces}, (data) => data.id === id)).ipas;
-  }
-}
 
 async function bytes(path) {
   const response = await fetch(new URL(path, BASE));
@@ -70,14 +40,15 @@ async function load({vocos: size = "big", ep = "auto"}) {
   ort.env.wasm.numThreads = 1;
   ort.env.logLevel = "error";
   status("Loading eSpeak NG and the models");
-  const [espeakWasm, model, symbols, vocosModel] = await Promise.all([
-    bytes("vendor/espeak-ng.wasm").then((wasm) => WebAssembly.compile(wasm)),
+  const [factory, espeakWasm, model, symbols, vocosModel] = await Promise.all([
+    import(new URL("vendor/espeak-ng.js", BASE).href),
+    bytes("vendor/espeak-ng.wasm"),
     bytes("models/tiny-voca-de.onnx"),
     json("models/de_symbols.json"),
     size ? bytes(`models/tiny-voca-de-vocos-${size}.onnx`) : null,
   ]);
   meta = await json("models/tiny-voca-de.json");
-  espeak = new EspeakThread(new URL("vendor/espeak-ng.js", BASE).href, espeakWasm);
+  espeak = await Espeak.create(factory.default, espeakWasm);
   inventory = new Inventory(meta.symbols, symbols);
   status("Starting the sessions");
   const options = {executionProviders: [provider], graphOptimizationLevel: "all", logSeverityLevel: 3};

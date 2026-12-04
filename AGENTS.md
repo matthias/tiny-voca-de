@@ -21,7 +21,7 @@ and two designed voices, `DE-F` and `DE-M`. Weights are not in git; they come fr
 | `src/tiny_voca/export.py` | ONNX export; writes `<output>.onnx` and `<output>.json` |
 | `src/tiny_voca/vocos.py` | Experimental Vocos post-filter (`--vocos`, release files `tiny-voca-de-vocos-*.pt`); adds the AI-generated mark in its own spectrum |
 | `src/tiny_voca/export_vocos.py` | ONNX export of the Vocos post-filter: audio in, marked audio out (STFT and inverse STFT as convolutions) |
-| `web/` | Browser demo: `frontend.js` (JavaScript port of the German front end and sentence splitting), `espeak.js` (eSpeak NG WebAssembly), `espeak-worker.js` (runs it in its own thread), `tts-worker.js`, `index.html`, `bench.html` (README speeds); `build.sh` fills `web/models` and `web/vendor` (not in git) |
+| `web/` | Browser demo: `frontend.js` (JavaScript port of the German front end and sentence splitting), `espeak.js` (eSpeak NG WebAssembly), `tts-worker.js`, `index.html`, `bench.html` (README speeds); `build.sh` fills `web/models` and `web/vendor` (not in git) |
 | `src/tiny_voca/model.py` | The network and the source-filter vocoder |
 | `tools/prepare_de.py` | Audio to feature files: own recordings (`--folder`), the synthetic set (`--synth`), Thorsten-Voice, HUI |
 | `voice-design/` | Designed voices with Qwen3-TTS: `probe.py` (describe), `generate.py` (record the set), `scripts.jsonl` (4,491 sentences), `references/` (the release voices' reference clips) |
